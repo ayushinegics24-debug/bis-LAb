@@ -1,0 +1,203 @@
+
+import random
+import networkx as nx
+import matplotlib.pyplot as plt
+
+# Define network connections and costs
+network = {
+    0: {1: 4, 2: 2},
+    1: {0: 4, 2: 1, 3: 5, 4: 7},
+    2: {0: 2, 1: 1, 3: 8, 4: 10},
+    3: {1: 5, 2: 8, 4: 2, 5: 6},
+    4: {1: 7, 2: 10, 3: 2, 5: 3},
+    5: {3: 6, 4: 3}
+}
+
+source = 0
+destination = 5
+
+# Algorithm parameters
+population_size = 30
+generations = 100
+crossover_rate = 0.8
+mutation_rate = 0.1
+
+random.seed(42)
+
+# Generate a valid route
+def generate_route():
+
+    def dfs(current, visited):
+        if current == destination:
+            return visited
+
+        neighbors = list(network[current].keys())
+        random.shuffle(neighbors)
+
+        for next_node in neighbors:
+            if next_node not in visited:
+                result = dfs(next_node, visited + [next_node])
+
+                if result is not None:
+                    return result
+
+        return None
+
+    return dfs(source, [source])
+
+# Gene expression: validate chromosome
+def gene_expression(chromosome):
+
+    if chromosome[0] != source or chromosome[-1] != destination:
+        return None
+
+    if len(chromosome) != len(set(chromosome)):
+        return None
+
+    for i in range(len(chromosome) - 1):
+        if chromosome[i + 1] not in network[chromosome[i]]:
+            return None
+
+    return chromosome
+
+# Fitness function
+def fitness(chromosome):
+
+    route = gene_expression(chromosome)
+
+    if route is None:
+        return float('inf')
+
+    cost = 0
+
+    for i in range(len(route) - 1):
+        cost += network[route[i]][route[i + 1]]
+
+    return cost
+
+# Selection
+def selection(population):
+    candidates = random.sample(population, 3)
+    return min(candidates, key=fitness)
+
+# Crossover
+def crossover(parent1, parent2):
+
+    common_nodes = [
+        node for node in parent1[1:-1]
+        if node in parent2[1:-1]
+    ]
+
+    if not common_nodes:
+        return parent1[:]
+
+    common = random.choice(common_nodes)
+
+    point1 = parent1.index(common)
+    point2 = parent2.index(common)
+
+    child = parent1[:point1] + parent2[point2:]
+
+    if gene_expression(child) is not None:
+        return child
+
+    return parent1[:]
+
+# Mutation
+def mutation(chromosome):
+
+    if random.random() < mutation_rate:
+        new_route = generate_route()
+
+        if new_route is not None:
+            return new_route
+
+    return chromosome[:]
+
+# Initialize population
+population = []
+
+for i in range(population_size):
+    route = generate_route()
+
+    if route is not None:
+        population.append(route)
+
+# Find initial best route
+best_route = min(population, key=fitness)
+
+# Evolution process
+for generation in range(generations):
+
+    new_population = [best_route[:]]
+
+    while len(new_population) < population_size:
+
+        parent1 = selection(population)
+        parent2 = selection(population)
+
+        if random.random() < crossover_rate:
+            child = crossover(parent1, parent2)
+        else:
+            child = parent1[:]
+
+        child = mutation(child)
+        new_population.append(child)
+
+    population = new_population
+
+    current_best = min(population, key=fitness)
+
+    if fitness(current_best) < fitness(best_route):
+        best_route = current_best[:]
+
+# Display results
+print("Best Route:", best_route)
+print("Minimum Routing Cost:", fitness(best_route))
+print("Name: Ayushi Negi")
+print("USN: 1BF24CS072")
+
+# Create network graph
+G = nx.Graph()
+
+for node in network:
+    for neighbor, weight in network[node].items():
+        G.add_edge(node, neighbor, weight=weight)
+
+# Position of nodes
+pos = {
+    0: (0, 2),
+    1: (2, 3),
+    2: (2, 1),
+    3: (4, 3),
+    4: (4, 1),
+    5: (6, 2)
+}
+
+# Draw network
+nx.draw(
+    G, pos,
+    with_labels=True,
+    node_color="lightblue",
+    node_size=1500,
+    font_size=12,
+    font_weight="bold"
+)
+
+# Display edge weights
+edge_labels = nx.get_edge_attributes(G, "weight")
+nx.draw_networkx_edge_labels(G, pos, edge_labels=edge_labels)
+
+# Highlight best route
+route_edges = list(zip(best_route, best_route[1:]))
+
+nx.draw_networkx_edges(
+    G, pos,
+    edgelist=route_edges,
+    edge_color="red",
+    width=3
+)
+
+plt.title("GEA - Best Network Routing Path")
+plt.axis("off")
+plt.show()

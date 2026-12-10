@@ -1,0 +1,86 @@
+
+import numpy as np
+
+# 1. Define the Beale function
+def beale_function(x, y):
+    return ((1.5 - x + x*y)**2 +
+            (2.25 - x + x*y**2)**2 +
+            (2.625 - x + x*y**3)**2)
+
+# 2. Initialize PSO parameters
+num_particles = 30
+iterations = 100
+
+w = 0.7       # Inertia weight
+c1 = 1.5      # Cognitive coefficient
+c2 = 1.5      # Social coefficient
+
+dimensions = 2
+
+# 3. Initialize particle positions and velocities
+positions = np.random.uniform(-4.5, 4.5,
+                              (num_particles, dimensions))
+
+velocities = np.random.uniform(-1, 1,
+                               (num_particles, dimensions))
+
+# Initialize personal best positions
+pbest_positions = positions.copy()
+
+pbest_values = np.array([
+    beale_function(p[0], p[1])
+    for p in positions
+])
+
+# Initialize global best
+best_index = np.argmin(pbest_values)
+
+gbest_position = pbest_positions[best_index].copy()
+gbest_value = pbest_values[best_index]
+
+# 4. Main PSO iteration
+for iteration in range(iterations):
+
+    for i in range(num_particles):
+
+        # Calculate fitness
+        current_value = beale_function(
+            positions[i][0], positions[i][1]
+        )
+
+        # Update personal best
+        if current_value < pbest_values[i]:
+            pbest_values[i] = current_value
+            pbest_positions[i] = positions[i].copy()
+
+        # Update global best
+        if current_value < gbest_value:
+            gbest_value = current_value
+            gbest_position = positions[i].copy()
+
+        # Generate random values
+        r1 = np.random.random(dimensions)
+        r2 = np.random.random(dimensions)
+
+        # Update velocity
+        velocities[i] = (
+            w * velocities[i]
+            + c1 * r1 * (pbest_positions[i] - positions[i])
+            + c2 * r2 * (gbest_position - positions[i])
+        )
+
+        # Update position
+        positions[i] = positions[i] + velocities[i]
+
+        # Keep particles within search boundaries
+        positions[i] = np.clip(positions[i], -4.5, 4.5)
+
+# 5. Output the best solution
+print("PARTICLE SWARM OPTIMIZATION - BEALE FUNCTION")
+print("--------------------------------------------")
+
+print("Best x:", gbest_position[0])
+print("Best y:", gbest_position[1])
+print("Minimum Function Value:", gbest_value)
+
+print("\nName: Ayushi Negi, USN: 1BF24CS072")

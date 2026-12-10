@@ -1,0 +1,125 @@
+
+import numpy as np
+import random
+
+# 1. Define cities and distance matrix
+distance = np.array([
+    [0, 10, 15, 20],
+    [10, 0, 35, 25],
+    [15, 35, 0, 30],
+    [20, 25, 30, 0]
+])
+
+num_cities = len(distance)
+
+# 2. Initialize ACO parameters
+num_ants = 10
+iterations = 50
+alpha = 1       # Pheromone importance
+beta = 2        # Distance importance
+evaporation = 0.5
+Q = 100
+
+# Initialize pheromone trails
+pheromone = np.ones((num_cities, num_cities))
+
+# 3. Calculate probability of selecting next city
+def select_next_city(current_city, visited):
+
+    probabilities = []
+
+    for city in range(num_cities):
+
+        if city not in visited:
+            probability = (
+                (pheromone[current_city][city] ** alpha)
+                * ((1 / distance[current_city][city]) ** beta)
+            )
+        else:
+            probability = 0
+
+        probabilities.append(probability)
+
+    probabilities = np.array(probabilities)
+
+    probabilities = probabilities / np.sum(probabilities)
+
+    return np.random.choice(
+        range(num_cities), p=probabilities
+    )
+
+# 4. Construct routes for ants
+best_route = None
+best_distance = float('inf')
+
+for iteration in range(iterations):
+
+    all_routes = []
+    all_distances = []
+
+    for ant in range(num_ants):
+
+        start_city = random.randint(0, num_cities - 1)
+
+        route = [start_city]
+        visited = [start_city]
+
+        while len(visited) < num_cities:
+
+            next_city = select_next_city(
+                route[-1], visited
+            )
+
+            route.append(next_city)
+            visited.append(next_city)
+
+        # Return to starting city
+        route.append(start_city)
+
+        # Calculate total route distance
+        total_distance = 0
+
+        for i in range(len(route) - 1):
+            total_distance += distance[
+                route[i]
+            ][route[i + 1]]
+
+        all_routes.append(route)
+        all_distances.append(total_distance)
+
+        # Update best route
+        if total_distance < best_distance:
+            best_distance = total_distance
+            best_route = route.copy()
+
+    # 5. Pheromone evaporation
+    pheromone *= (1 - evaporation)
+
+    # 6. Pheromone update
+    for i in range(num_ants):
+
+        route = all_routes[i]
+        route_distance = all_distances[i]
+
+        deposit = Q / route_distance
+
+        for j in range(len(route) - 1):
+
+            city1 = route[j]
+            city2 = route[j + 1]
+
+            pheromone[city1][city2] += deposit
+            pheromone[city2][city1] += deposit
+
+# 7. Output the best solution
+city_names = ["A", "B", "C", "D"]
+
+print("ANT COLONY OPTIMIZATION - TSP")
+print("-----------------------------")
+
+print("Best Route:",
+      " -> ".join(city_names[i] for i in best_route))
+
+print("Shortest Distance:", best_distance)
+
+print("\nName: Ayushi Negi, USN: 1BF24CS072")

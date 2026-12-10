@@ -1,0 +1,93 @@
+
+import random
+
+# Knapsack problem data
+weights = [2, 3, 4, 5, 9]
+profits = [3, 4, 5, 8, 10]
+capacity = 10
+
+# PCA parameters
+rows = 4
+cols = 4
+max_iterations = 100
+mutation_rate = 0.05
+
+# Fitness function
+def fitness(solution):
+    total_weight = sum(solution[i] * weights[i] for i in range(len(weights)))
+    total_profit = sum(solution[i] * profits[i] for i in range(len(profits)))
+
+    if total_weight <= capacity:
+        return (1, total_profit)
+    else:
+        return (0, -total_weight)
+
+# Initialize population grid
+population = [
+    [[random.randint(0, 1) for j in range(len(weights))]
+     for c in range(cols)]
+    for r in range(rows)
+]
+
+# Find neighboring cells
+def get_neighbors(grid, r, c):
+    return [
+        grid[(r - 1) % rows][c],
+        grid[(r + 1) % rows][c],
+        grid[r][(c - 1) % cols],
+        grid[r][(c + 1) % cols]
+    ]
+
+# Crossover operation
+def crossover(parent1, parent2):
+    point = random.randint(1, len(parent1) - 1)
+    child = parent1[:point] + parent2[point:]
+    return child
+
+# Mutation operation
+def mutation(child):
+    for i in range(len(child)):
+        if random.random() < mutation_rate:
+            child[i] = 1 - child[i]
+    return child
+
+# Main PCA process
+for iteration in range(max_iterations):
+
+    old_population = [[cell[:] for cell in row] for row in population]
+    new_population = [[cell[:] for cell in row] for row in old_population]
+
+    for r in range(rows):
+        for c in range(cols):
+
+            current = old_population[r][c]
+            neighbors = get_neighbors(old_population, r, c)
+
+            best_neighbor = max(neighbors, key=fitness)
+
+            child = crossover(current, best_neighbor)
+            child = mutation(child)
+
+            if fitness(child) > fitness(current):
+                new_population[r][c] = child
+
+    population = new_population
+
+# Find the best solution
+best_solution = max(
+    [cell for row in population for cell in row],
+    key=fitness
+)
+
+# Calculate final weight and profit
+total_weight = sum(best_solution[i] * weights[i] for i in range(len(weights)))
+total_profit = sum(best_solution[i] * profits[i] for i in range(len(profits)))
+
+# Display result
+print("Best Solution:", best_solution)
+print("Selected Items:", [i + 1 for i in range(len(weights)) if best_solution[i] == 1])
+print("Total Weight:", total_weight)
+print("Total Profit:", total_profit)
+
+print("Name: Ayushi Negi")
+print("USN: 1BF24CS072")

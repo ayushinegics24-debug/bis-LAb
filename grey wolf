@@ -1,0 +1,213 @@
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+# 1. Define robot environment
+start = np.array([0.0, 0.0])
+goal = np.array([10.0, 10.0])
+
+# Circular obstacles: (x, y, radius)
+obstacles = [
+    (3, 3, 1.2),
+    (5, 5, 1.2),
+    (7, 7, 1.2)
+]
+
+# 2. Initialize GWO parameters
+n_wolves = 30
+max_iter = 200
+n_points = 5
+dimensions = n_points * 2
+
+# 3. Calculate distance between two points
+def distance(p1, p2):
+    return np.linalg.norm(p1 - p2)
+
+# Calculate distance from a line segment to obstacle center
+def segment_distance(p1, p2, center):
+
+    v = p2 - p1
+    w = center - p1
+
+    t = np.dot(w, v) / (np.dot(v, v) + 1e-10)
+    t = np.clip(t, 0, 1)
+
+    closest = p1 + t * v
+
+    return distance(closest, center)
+
+# 4. Define fitness function
+def fitness(position):
+
+    points = position.reshape(n_points, 2)
+
+    path = np.vstack([start, points, goal])
+
+    total_length = 0
+
+    for i in range(len(path) - 1):
+
+        total_length += distance(
+            path[i], path[i + 1]
+        )
+
+    penalty = 0
+
+    for i in range(len(path) - 1):
+
+        for ox, oy, radius in obstacles:
+
+            center = np.array([ox, oy])
+
+            d = segment_distance(
+                path[i], path[i + 1], center
+            )
+
+            if d < radius:
+                penalty += 1000 + 100 * (radius - d)
+
+            elif d < radius + 0.3:
+                penalty += 10
+
+    return total_length + penalty
+
+# 5. Initialize wolf population
+wolves = np.random.uniform(
+    0, 10, (n_wolves, dimensions)
+)
+
+# Evaluate initial fitness
+scores = np.array([
+    fitness(wolf) for wolf in wolves
+])
+
+# Identify Alpha, Beta and Delta
+sorted_indices = np.argsort(scores)
+
+alpha = wolves[sorted_indices[0]].copy()
+beta = wolves[sorted_indices[1]].copy()
+delta = wolves[sorted_indices[2]].copy()
+
+# 6. Main GWO iteration
+for t in range(max_iter):
+
+    a = 2 - 2 * t / max_iter
+
+    for i in range(n_wolves):
+
+        r1 = np.random.random(dimensions)
+        r2 = np.random.random(dimensions)
+
+        A1 = 2 * a * r1 - a
+        C1 = 2 * r2
+
+        D_alpha = np.abs(C1 * alpha - wolves[i])
+        X1 = alpha - A1 * D_alpha
+
+        r1 = np.random.random(dimensions)
+        r2 = np.random.random(dimensions)
+
+        A2 = 2 * a * r1 - a
+        C2 = 2 * r2
+
+        D_beta = np.abs(C2 * beta - wolves[i])
+        X2 = beta - A2 * D_beta
+
+        r1 = np.random.random(dimensions)
+        r2 = np.random.random(dimensions)
+
+        A3 = 2 * a * r1 - a
+        C3 = 2 * r2
+
+        D_delta = np.abs(C3 * delta - wolves[i])
+        X3 = delta - A3 * D_delta
+
+        # Update wolf position
+        wolves[i] = (X1 + X2 + X3) / 3
+
+        # Keep coordinates inside the environment
+        wolves[i] = np.clip(wolves[i], 0, 10)
+
+    # Recalculate fitness
+    scores = np.array([
+        fitness(wolf) for wolf in wolves
+    ])
+
+    # Update Alpha, Beta and Delta
+    sorted_indices = np.argsort(scores)
+
+    alpha = wolves[sorted_indices[0]].copy()
+    beta = wolves[sorted_indices[1]].copy()
+    delta = wolves[sorted_indices[2]].copy()
+
+# 7. Get the best path
+best_path = alpha.reshape(n_points, 2)
+
+path = np.vstack([start, best_path, goal])
+
+# Check whether the path intersects obstacles
+collision = False
+
+for i in range(len(path) - 1):
+
+    for ox, oy, radius in obstacles:
+
+        center = np.array([ox, oy])
+
+        d = segment_distance(
+            path[i], path[i + 1], center
+        )
+
+        if d < radius:
+            collision = True
+
+# 8. Output the best solution
+print("GREY WOLF OPTIMIZATION - ROBOT PATH PLANNING")
+print("--------------------------------------------")
+
+print("Best Robot Path:")
+
+for point in path:
+    print(point)
+
+print("Path Length:", fitness(alpha))
+print("Obstacle Collision:", collision)
+
+print("\nName: Ayushi Negi, USN: 1BF24CS072")
+
+# 9. Plot the robot path
+plt.figure(figsize=(8, 8))
+
+for ox, oy, radius in obstacles:
+
+    circle = plt.Circle(
+        (ox, oy), radius, color='red', alpha=0.5
+    )
+
+    plt.gca().add_patch(circle)
+
+plt.plot(
+    path[:, 0], path[:, 1],
+    'b-o', label="Robot Path"
+)
+
+plt.scatter(
+    start[0], start[1],
+    color='green', s=100, label="Start"
+)
+
+plt.scatter(
+    goal[0], goal[1],
+    color='red', s=100, label="Goal"
+)
+
+plt.xlim(0, 10)
+plt.ylim(0, 10)
+
+plt.xlabel("X Coordinate")
+plt.ylabel("Y Coordinate")
+plt.title("GWO Robot Path Planning")
+
+plt.legend()
+plt.grid()
+plt.show()

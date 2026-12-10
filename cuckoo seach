@@ -1,0 +1,137 @@
+
+import numpy as np
+import random
+
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.metrics import accuracy_score
+
+# 1. Load the dataset
+data = load_breast_cancer()
+
+X = data.data
+y = data.target
+
+# 2. Split and normalize the dataset
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+scaler = StandardScaler()
+
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+num_features = X_train.shape[1]
+
+# 3. Initialize Cuckoo Search parameters
+n_nests = 10
+iterations = 20
+pa = 0.25
+
+# Each nest represents a possible feature subset
+nests = np.random.randint(
+    0, 2, (n_nests, num_features)
+)
+
+# 4. Fitness function
+def fitness(solution):
+
+    selected = np.where(solution == 1)[0]
+
+    # At least one feature must be selected
+    if len(selected) == 0:
+        return 0
+
+    model = KNeighborsClassifier(n_neighbors=5)
+
+    model.fit(X_train[:, selected], y_train)
+
+    predictions = model.predict(X_test[:, selected])
+
+    accuracy = accuracy_score(y_test, predictions)
+
+    # Reward accuracy and fewer selected features
+    score = accuracy - 0.01 * (
+        len(selected) / num_features
+    )
+
+    return score
+
+# 5. Evaluate initial nests
+scores = np.array([fitness(nest) for nest in nests])
+
+best_index = np.argmax(scores)
+
+best_nest = nests[best_index].copy()
+best_score = scores[best_index]
+
+# 6. Main Cuckoo Search iteration
+for iteration in range(iterations):
+
+    for i in range(n_nests):
+
+        # Generate a new solution using random changes
+        new_nest = nests[i].copy()
+
+        mutation = np.random.normal(
+            0, 1, num_features
+        )
+
+        new_nest = np.where(
+            mutation > 0.5, 1 - new_nest, new_nest
+        )
+
+        new_nest = new_nest.astype(int)
+
+        if np.sum(new_nest) == 0:
+            new_nest[random.randint(0, num_features - 1)] = 1
+
+        new_score = fitness(new_nest)
+
+        # Replace a randomly selected nest if better
+        j = random.randint(0, n_nests - 1)
+
+        if new_score > scores[j]:
+            nests[j] = new_nest.copy()
+            scores[j] = new_score
+
+    # Abandon some nests with probability pa
+    for i in range(n_nests):
+
+        if random.random() < pa:
+
+            nests[i] = np.random.randint(
+                0, 2, num_features
+            )
+
+            if np.sum(nests[i]) == 0:
+                nests[i][random.randint(
+                    0, num_features - 1
+                )] = 1
+
+            scores[i] = fitness(nests[i])
+
+    # Update the best nest
+    best_index = np.argmax(scores)
+
+    if scores[best_index] > best_score:
+        best_score = scores[best_index]
+        best_nest = nests[best_index].copy()
+
+# 7. Output the best solution
+selected_features = np.where(best_nest == 1)[0]
+
+print("CUCKOO SEARCH - FEATURE SELECTION")
+print("---------------------------------")
+
+print("Total Features:", num_features)
+print("Selected Features:", len(selected_features))
+
+print("Feature Indices:", selected_features)
+
+print("Best Fitness:", best_score)
+
+print("\nName: Ayushi Negi, USN: 1BF24CS072")
